@@ -1,0 +1,7 @@
+---
+# Copy to zz-local.yml (git-ignored) and edit. Overrides the defaults in main.yml.
+domain: example.com
+server_user: youruser # SSH user on the server (key-based login, sudo rights)
+lan_host: 192.168.1.10 # the server's LAN address
+# ssh_key: ~/.ssh/id_ed25519
+opencloud_web_client_id: web # the ID Pocket ID generated for the OpenCloud web client

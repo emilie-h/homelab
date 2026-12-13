@@ -1,0 +1,24 @@
+---
+# Deploy stacks.
+#   ansible-playbook playbook/deploy.yml                 all enabled stacks
+#   ansible-playbook playbook/deploy.yml -e only=pocket-id   one stack
+#   ansible-playbook playbook/deploy.yml --check --diff  dry run
+- name: Deploy homelab stacks
+  hosts: homelab
+  gather_facts: false
+  vars:
+    only: ""
+  tasks:
+    - name: Ensure shared networks (proxy for tunnelled apps, llm for the model server and its clients)
+      community.docker.docker_network:
+        name: "{{ item }}"
+      loop: [proxy, llm]
+
+    - name: Deploy stack
+      ansible.builtin.include_role:
+        name: stack
+      loop: "{{ stacks | selectattr('enabled', 'equalto', true) | list }}"
+      loop_control:
+        loop_var: stack
+        label: "{{ stack.name }}"
+      when: only == "" or only == stack.name

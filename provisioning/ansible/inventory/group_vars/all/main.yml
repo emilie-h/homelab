@@ -1,0 +1,109 @@
+---
+# Generic defaults, safe to publish. Real values live in zz-local.yml (git-ignored, loaded last so it wins).
+# Copy zz-local.yml.example to zz-local.yml and edit. Terraform reads the same two files.
+domain: example.com # passkeys and OIDC redirect URIs are tied to it: re-register them after a change
+timezone: Europe/Zurich
+opencloud_web_client_id: web # Pocket ID generates this ID; put the real one in zz-local.yml
+opencloud_default_quota_gb: 100 # storage per person for new accounts (0 = unlimited)
+opencloud_max_quota_gb: 300 # highest quota an admin can assign (0 = unlimited)
+
+# Server and SSH connection (key-based: ssh-copy-id -i ~/.ssh/id_ed25519.pub <user>@<host>).
+server_user: youruser
+lan_host: 192.168.1.10 # also used for LAN-only service URLs
+lan_cidr: 192.168.1.0/24 # home network allowed through the host firewall (playbook/host.yml)
+ssh_key: ~/.ssh/id_ed25519
+ansible_host: "{{ lan_host }}"
+ansible_user: "{{ server_user }}"
+ansible_ssh_private_key_file: "{{ ssh_key }}"
+home_dir: "/home/{{ server_user }}"
+
+# Persistent data (bind mounts). Pick a path on a partition with space.
+data_dir: "{{ home_dir }}/data"
+
+# Where compose files are copied on the server.
+deploy_root: "{{ home_dir }}/homelab-stacks"
+
+# Stacks. "project" keeps the compose project name of containers that existed before this repo
+# (pocket-id, uptime-kuma, dockhand, backrest, homepage), so they are updated in place instead of duplicated; same for their app/ paths.
+# "env" values are passed to compose as environment variables (never written to disk).
+# Encrypted secrets for a stack go in secrets/<name>.enc.yaml (SOPS + age).
+stacks:
+  - name: cloudflared
+    path: infrastructure/cloudflared
+    enabled: true
+  - name: pocket-id
+    path: services/pocket-id
+    project: security
+    enabled: true
+    env:
+      POCKET_ID_DATA: "{{ home_dir }}/app/security/pocket-id-data"
+      POCKET_ID_APP_URL: "https://id.{{ domain }}"
+  - name: uptime-kuma
+    path: services/uptime-kuma
+    project: monitoring
+    enabled: true
+    env:
+      UPTIME_KUMA_DATA: "{{ home_dir }}/app/monitoring/uptime-kuma-data"
+  - name: dockhand
+    path: services/dockhand
+    project: dockhand
+    enabled: true # LAN only (port 3000); mounts the Docker socket, never expose it publicly
+  - name: backrest
+    path: services/backrest
+    project: backup
+    enabled: true # LAN only (port 9898); backs up /userdata and /homelab-data with restic
+    env:
+      BACKREST_DIR: "{{ home_dir }}/app/backup/backrest"
+      BACKUP_SRC_APPS: "{{ home_dir }}/app" # its folders are root-owned: Docker creates them, not Ansible
+  - name: caddy
+    path: services/caddy
+    enabled: true # LAN names https://<name>.home.<domain>; token in secrets/caddy.enc.yaml
+    # private/caddy holds extra routes, not secrets: readable by root without DAC_OVERRIDE
+    private_mode: "0644"
+    private_dir_mode: "0755"
+  - name: homepage
+    path: services/homepage
+    project: homepage
+    enabled: true # family start page at https://home.<domain>; config stays on the server
+    env:
+      HOMEPAGE_DIR: "{{ home_dir }}/app/homepage"
+      HOMEPAGE_ALLOWED_HOSTS: "home.{{ domain }},{{ lan_host }}:8081"
+  - name: opencloud
+    path: services/opencloud
+    enabled: true
+    env:
+      OC_WEB_CLIENT_ID: "{{ opencloud_web_client_id }}"
+      OC_DEFAULT_QUOTA: "{{ (opencloud_default_quota_gb | int) * 1000000000 }}"
+      OC_MAX_QUOTA: "{{ (opencloud_max_quota_gb | int) * 1000000000 }}"
+    dirs:
+      - "{{ data_dir }}/opencloud/config"
+      - "{{ data_dir }}/opencloud/data"
+  - name: ollama
+    path: services/ollama
+    enabled: true # LAN only, no published port; pull a model once: docker exec ollama ollama pull <model>
+    dirs:
+      - "{{ data_dir }}/ollama"
+  - name: feed-enhancer
+    path: services/feed-enhancer
+    enabled: true # LAN only, port 8020; feeds and webhooks in private/feed-enhancer/config.yaml (git-ignored)
+    env:
+      FEED_DRY_RUN: "0" # "1" prints Discord embeds instead of posting
+    dirs:
+      - "{{ data_dir }}/feed-enhancer"
+  - name: paperless-ngx
+    path: services/paperless-ngx
+    enabled: false # LAN only; create secrets/paperless-ngx.enc.yaml first
+    env:
+      PAPERLESS_URL: "http://{{ lan_host }}:8010"
+    dirs:
+      - "{{ data_dir }}/paperless/data"
+      - "{{ data_dir }}/paperless/media"
+      - "{{ data_dir }}/paperless/export"
+      - "{{ data_dir }}/paperless/consume"
+      - "{{ data_dir }}/paperless/postgres"
+  - name: immich
+    path: services/immich
+    enabled: true # LAN only; secret in secrets/immich.enc.yaml
+    dirs:
+      - "{{ data_dir }}/immich/library"
+      - "{{ data_dir }}/immich/postgres"

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Loaded before the distribution defaults (first value wins).
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30
+AllowUsers {{ host_ssh_allow_users | join(' ') }}

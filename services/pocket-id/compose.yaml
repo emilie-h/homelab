@@ -1,0 +1,31 @@
+services:
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:v2.19.3
+    container_name: pocket-id
+    restart: unless-stopped
+    environment:
+      # Public URL. Passkeys are bound to this hostname: decide it before family registers passkeys.
+      APP_URL: ${POCKET_ID_APP_URL:-https://id.${DOMAIN}}
+      ENCRYPTION_KEY: ${POCKET_ID_ENCRYPTION_KEY:?set it in secrets/pocket-id.enc.yaml}
+      TRUST_PROXY: "true"
+      TZ: ${TZ}
+    volumes:
+      - ${POCKET_ID_DATA:-${DATA_DIR}/pocket-id}:/app/data
+    ports:
+      - "1411:1411" # LAN access; remove once everything goes through the tunnel
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

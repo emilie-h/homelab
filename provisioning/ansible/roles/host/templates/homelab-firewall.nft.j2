@@ -1,0 +1,41 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Own table: never flushes Docker's or Tailscale's rules. A drop here is final for the packet,
+# so published container ports are covered too (forward chain, DNAT'd traffic).
+table inet homelab_fw
+delete table inet homelab_fw
+
+table inet homelab_fw {
+	set allowed_v4 {
+		type ipv4_addr
+		flags interval
+		elements = { {{ host_firewall_allowed_v4 | join(', ') }} }
+	}
+
+	set allowed_v6 {
+		type ipv6_addr
+		flags interval
+		elements = { {{ host_firewall_allowed_v6 | join(', ') }} }
+	}
+
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		ct state established,related accept
+		ct state invalid drop
+		iif lo accept
+		iifname "tailscale0" accept
+		meta l4proto { icmp, ipv6-icmp } accept
+		udp dport { 68, 546 } accept comment "DHCP / DHCPv6 client"
+		udp dport 41641 accept comment "Tailscale direct connections"
+		ip saddr @allowed_v4 accept
+		ip6 saddr @allowed_v6 accept
+		counter drop
+	}
+
+	chain forward {
+		type filter hook forward priority filter - 10; policy accept;
+		ct state established,related accept
+		ct status dnat ip saddr != @allowed_v4 counter drop comment "published container ports: LAN only"
+		ct status dnat ip6 saddr != @allowed_v6 counter drop
+	}
+}

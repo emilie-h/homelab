@@ -1,0 +1,7 @@
+# gitleaks: default rules, minus SOPS ciphertext (values are encrypted, keys are public names).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SOPS-encrypted files"
+paths = ['''secrets/.*\.enc\.yaml$''']

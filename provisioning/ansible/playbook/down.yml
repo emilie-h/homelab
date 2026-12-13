@@ -1,0 +1,12 @@
+---
+# Stop and remove one stack's containers (data in bind mounts is kept):
+#   ansible-playbook playbook/down.yml -e stack_name=pocket-id
+- name: Stop a stack
+  hosts: homelab
+  gather_facts: false
+  tasks:
+    - name: Remove containers
+      community.docker.docker_compose_v2:
+        project_src: "{{ deploy_root }}/{{ stack_name }}"
+        project_name: "{{ (stacks | selectattr('name', 'equalto', stack_name) | first).project | default(stack_name) }}"
+        state: absent

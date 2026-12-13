@@ -1,0 +1,14 @@
+# Copy to <repo>/private/feed-enhancer/config.yaml (git-ignored). Ansible copies it to the server (mode 0600)
+# and the container reads it at /config/config.yaml. Without it, this example is used.
+poll_minutes: 15          # how often feeds are checked
+max_items_per_run: 10     # cap model work per run (about 20 s per item on a small CPU)
+default_profile: v2       # from profiles.yaml
+
+feeds:
+  - name: Hacker News
+    url: https://hnrss.org/frontpage
+    outputs: [page]       # page and/or discord
+    # profile: v1
+    # keep_source_tag: true   # keep a leading "[Source]" tag from the original title
+    # backfill: 0             # on first run, how many existing items to process (0 = only new ones)
+    # discord_webhook_env: DISCORD_WEBHOOK_URL   # name of the env var holding the webhook (from secrets/feed-enhancer.enc.yaml)

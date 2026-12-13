@@ -1,0 +1,34 @@
+# LAN reverse proxy with a wildcard certificate: https://<name>.home.<domain>.
+# Host network so it reaches LAN-only services on localhost; the host firewall keeps 80/443 LAN-only.
+services:
+  caddy:
+    build: .
+    image: caddy-cloudflare:local
+    container_name: caddy
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      CF_API_TOKEN: ${CF_API_TOKEN:?set it in secrets/caddy.enc.yaml}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./private:/etc/caddy/private:ro
+      # created by Docker (root-owned): caddy runs as root with all capabilities dropped but bind
+      - ${DATA_DIR:?}/caddy/data:/data
+      - ${DATA_DIR:?}/caddy/config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}

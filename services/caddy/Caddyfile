@@ -1,0 +1,70 @@
+# LAN-only reverse proxy: https://<name>.home.<domain> -> services on this host.
+# DNS (*.home.<domain> -> LAN address) is managed in provisioning/terraform/cloudflare/lan.tf.
+{
+	admin off
+}
+
+# Healthcheck endpoint, loopback only.
+http://127.0.0.1:2019 {
+	bind 127.0.0.1
+	respond "ok"
+}
+
+home.{$DOMAIN}, *.home.{$DOMAIN} {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	@home host home.{$DOMAIN}
+	handle @home {
+		reverse_proxy localhost:8081
+	}
+
+	@photos host photos.home.{$DOMAIN}
+	handle @photos {
+		request_body {
+			max_size 50GB
+		}
+		reverse_proxy localhost:2283
+	}
+
+	@uptime host uptime.home.{$DOMAIN}
+	handle @uptime {
+		reverse_proxy localhost:3001
+	}
+
+	@docker host docker.home.{$DOMAIN}
+	handle @docker {
+		reverse_proxy localhost:3000
+	}
+
+	@backup host backup.home.{$DOMAIN}
+	handle @backup {
+		reverse_proxy localhost:9898
+	}
+
+	@feeds host feeds.home.{$DOMAIN}
+	handle @feeds {
+		reverse_proxy localhost:8020
+	}
+
+	@docs host docs.home.{$DOMAIN}
+	handle @docs {
+		reverse_proxy localhost:8010
+	}
+
+	# Site-specific routes (git-ignored): private/caddy/*.caddy, same "@name host / handle" form.
+	import /etc/caddy/private/*.caddy
+
+	handle {
+		respond "Unknown name" 404
+	}
+}

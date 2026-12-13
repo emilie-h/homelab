@@ -1,0 +1,26 @@
+name: ollama
+
+# Local model server, CPU only. No published port: other stacks reach it at http://ollama:11434 on the `llm` network.
+# Pull a model once: docker exec ollama ollama pull <model>
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-2m} # free the RAM soon after a run
+    volumes:
+      - ${OLLAMA_DATA:-${DATA_DIR}/ollama}:/root/.ollama
+    mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
+    cpus: ${OLLAMA_CPUS:-3}
+    networks: [llm]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  llm:
+    external: true

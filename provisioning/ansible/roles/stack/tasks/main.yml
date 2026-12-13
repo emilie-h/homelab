@@ -1,0 +1,89 @@
+---
+# Secrets are loaded into a per-stack variable (secrets_<stack>) so nothing leaks between loop iterations.
+- name: Look for encrypted secrets
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../../../secrets/{{ stack.name }}.enc.yaml"
+  delegate_to: localhost
+  become: false
+  register: stack_secrets_file
+
+- name: Decrypt secrets on the controller (never written to disk)
+  community.sops.load_vars:
+    file: "{{ playbook_dir }}/../../../secrets/{{ stack.name }}.enc.yaml"
+    name: "secrets_{{ stack.name | replace('-', '_') }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when: stack_secrets_file.stat.exists
+
+# Only missing directories are created: existing ones keep the owner and mode their
+# container set (e.g. Postgres data dirs are owned by the database user, mode 0700).
+- name: Check data directories
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ stack.dirs | default([]) }}"
+  register: stack_data_dirs
+
+- name: Create missing data directories
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ stack_data_dirs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists
+
+- name: Create deploy directory
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/{{ stack.name }}"
+    state: directory
+    mode: "0755"
+  register: stack_deploy_dir
+
+- name: Copy compose files
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../{{ stack.path }}/"
+    dest: "{{ deploy_root }}/{{ stack.name }}/"
+    mode: "0644"
+
+# Optional machine-specific config kept out of git (repo folder private/<stack>/), e.g. feed URLs and webhooks.
+- name: Look for private config
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../../../private/{{ stack.name }}"
+  delegate_to: localhost
+  become: false
+  register: stack_private_dir
+
+- name: Copy private config (owner-only unless the stack says otherwise)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../private/{{ stack.name }}/"
+    dest: "{{ deploy_root }}/{{ stack.name }}/private/"
+    mode: "{{ stack.private_mode | default('0600') }}"
+    directory_mode: "{{ stack.private_dir_mode | default('0700') }}"
+  no_log: true
+  when: stack_private_dir.stat.exists
+
+# copy's directory_mode only applies to directories it creates: enforce it on existing ones too.
+- name: Set private config directory mode
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/{{ stack.name }}/private"
+    state: directory
+    mode: "{{ stack.private_dir_mode | default('0700') }}"
+  when: stack_private_dir.stat.exists
+
+- name: Start stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ deploy_root }}/{{ stack.name }}"
+    project_name: "{{ stack.project | default(stack.name) }}"
+    state: present
+    pull: missing
+    build: always # only affects services with a build section (local images such as feed-enhancer)
+    remove_orphans: false
+  environment: >-
+    {{ {'DOMAIN': domain, 'TZ': timezone, 'DATA_DIR': data_dir}
+       | combine(stack.env | default({}))
+       | combine(vars['secrets_' ~ (stack.name | replace('-', '_'))] | default({})) }}
+  no_log: true
+  # in a dry run the directory may not exist yet
+  when: not (ansible_check_mode and stack_deploy_dir.changed)

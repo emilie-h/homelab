@@ -1,0 +1,14 @@
+---
+# Sources allowed to reach any port on the host and any published container port.
+host_firewall_allowed_v4:
+  - "{{ lan_cidr }}"
+  - 127.0.0.0/8
+  - 172.16.0.0/12 # Docker bridge networks (containers calling host ports)
+  - 100.64.0.0/10 # Tailscale
+host_firewall_allowed_v6:
+  - ::1/128
+  - fe80::/10 # link-local
+  - fc00::/7 # unique local, includes Tailscale (fd7a:115c:a1e0::/48)
+host_firewall_rollback_seconds: 120
+host_ssh_allow_users: ["{{ server_user }}"]
+host_journald_max_use: 500M

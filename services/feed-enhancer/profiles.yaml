@@ -1,0 +1,24 @@
+# Versioned model + prompt combinations. Add a new name instead of editing one in use,
+# so every stored output keeps pointing at what produced it.
+# Switch: pull the model in Ollama, add a profile, run `python -m app.evaluate --profiles v1,v2`, then set
+# `profile:` (per feed) or `default_profile:` in the config and redeploy.
+profiles:
+  v1:
+    model: qwen2.5:3b
+    prompt: prompts/title_summary_v1.txt
+    max_input_chars: 1500
+    options:
+      temperature: 0.2
+      num_predict: 160
+      num_ctx: 2048
+  v2:
+    # v1 kept titles in capitals: shouting titles are lowercased first (lowercase_input) and the prompt
+    # asks only to restore capitals on names; shorter input for speed on CPU.
+    model: qwen2.5:3b
+    prompt: prompts/title_summary_v2.txt
+    lowercase_input: true
+    max_input_chars: 800
+    options:
+      temperature: 0.2
+      num_predict: 160
+      num_ctx: 2048

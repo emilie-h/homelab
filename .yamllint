@@ -1,0 +1,16 @@
+extends: default
+ignore: |
+  secrets/*.enc.yaml
+  private/
+  .terraform/
+rules:
+  line-length:
+    max: 170
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  truthy:
+    allowed-values: ["true", "false", "on"]
+  document-start: disable
+  octal-values:
+    forbid-implicit-octal: true

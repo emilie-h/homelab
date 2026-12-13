@@ -1,0 +1,19 @@
+# Docker management UI. LAN only: it mounts the Docker socket, which is root-equivalent on the host,
+# so it must never be published through the tunnel.
+services:
+  dockhand:
+    image: fnsys/dockhand:v1.0.27
+    restart: unless-stopped
+    ports:
+      - "${DOCKHAND_PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - dockhand_data:/app/data
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  dockhand_data:

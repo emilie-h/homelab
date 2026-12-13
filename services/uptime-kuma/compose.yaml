@@ -1,0 +1,23 @@
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.3.2
+    restart: unless-stopped
+    ports:
+      - "3001:3001" # LAN access
+    volumes:
+      - ${UPTIME_KUMA_DATA:-${DATA_DIR}/uptime-kuma}:/app/data
+      # The Docker socket was mounted before. It gives full Docker API access even with :ro,
+      # so it is left out here because the status page will be public.
+      # Re-add it (or use a socket proxy) only if you use "Docker container" monitors.
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

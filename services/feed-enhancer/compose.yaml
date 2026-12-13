@@ -1,0 +1,43 @@
+name: feed-enhancer
+
+# Rewrites RSS items with the local model (ollama stack, `llm` network) and publishes them:
+# LAN page on port 8020 and, per feed, a Discord webhook. Feeds and webhooks come from the private config
+# (repo folder private/feed-enhancer/, copied by Ansible to ./private, never committed).
+
+services:
+  feed-enhancer:
+    build: .
+    image: feed-enhancer:local
+    container_name: feed-enhancer
+    restart: unless-stopped
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      TZ: ${TZ:-Europe/Zurich}
+      DRY_RUN: ${FEED_DRY_RUN:-0}
+      # Webhook URLs from secrets/feed-enhancer.enc.yaml (SOPS); feeds reference them by name
+      # with discord_webhook_env, so the credential is never written to the server's disk.
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+    ports:
+      - "${FEED_PORT:-8020}:8020" # LAN only
+    volumes:
+      - ${FEED_DATA:-${DATA_DIR}/feed-enhancer}:/data
+      - ./private:/config:ro
+    user: "${FEED_UID:-1000}:${FEED_GID:-1000}" # owner of the data dir and the private config
+    mem_limit: 256m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8020/health')"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    networks: [llm]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  llm:
+    external: true

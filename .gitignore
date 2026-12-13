@@ -1,0 +1,30 @@
+# plaintext secrets and runtime files
+.env
+*.env
+.run/
+
+# age / sops private keys
+keys.txt
+*.agekey
+
+# terraform (state contains the tunnel token)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# machine-specific values (copy the .example and edit)
+provisioning/ansible/inventory/group_vars/all/zz-local.yml
+
+# stacks that stay out of the public repo (personal services)
+private/
+
+# python / editors / logs
+__pycache__/
+*.pyc
+.venv/
+*.log
+.vscode/
+.idea/

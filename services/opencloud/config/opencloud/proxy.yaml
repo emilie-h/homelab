@@ -1,0 +1,12 @@
+---
+# Maps Pocket ID group names (claim "groups") to OpenCloud roles.
+# Without this, OpenCloud only recognises claim values such as opencloudAdmin and opencloudUser.
+role_assignment:
+  driver: oidc
+  oidc_role_mapper:
+    role_claim: groups
+    role_mapping:
+      - role_name: admin
+        claim_value: admin
+      - role_name: user
+        claim_value: user

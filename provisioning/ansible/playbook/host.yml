@@ -1,0 +1,8 @@
+# Host baseline: firewall, SSH hardening, automatic security updates, journald size.
+# Needs sudo:   ansible-playbook playbook/host.yml -K --check --diff   then without --check
+- name: Harden the host
+  hosts: homelab
+  gather_facts: true
+  become: true
+  roles:
+    - host

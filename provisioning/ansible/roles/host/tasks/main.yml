@@ -1,0 +1,97 @@
+---
+- name: Install packages
+  ansible.builtin.apt:
+    name: [nftables, unattended-upgrades, apt-listchanges]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- Automatic security updates (Debian default origins: security only) ---
+- name: Enable unattended upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    mode: "0644"
+
+# --- journald size cap (keeps /var from filling up) ---
+- name: Create journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Limit journald disk use
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/size.conf
+    content: |
+      [Journal]
+      SystemMaxUse={{ host_journald_max_use }}
+    mode: "0644"
+  notify: Restart journald
+
+# --- SSH: keys only ---
+- name: Install SSH hardening drop-in
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-homelab-hardening.conf
+    mode: "0644"
+  register: host_sshd_conf
+
+- name: Validate the SSH configuration before reloading
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  when: host_sshd_conf.changed  # noqa: no-handler
+  notify: Reload sshd
+
+# --- Firewall, with automatic rollback if the controller loses its connection ---
+- name: Create nftables include directory
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    mode: "0755"
+
+- name: Write firewall rules
+  ansible.builtin.template:
+    src: homelab-firewall.nft.j2
+    dest: /etc/nftables.d/homelab-firewall.nft
+    mode: "0600"
+    validate: /usr/sbin/nft -c -f %s
+  register: host_fw_rules
+
+- name: Install firewall service
+  ansible.builtin.copy:
+    src: homelab-firewall.service
+    dest: /etc/systemd/system/homelab-firewall.service
+    mode: "0644"
+  register: host_fw_unit
+
+- name: Apply firewall with rollback safety net
+  when: (host_fw_rules.changed or host_fw_unit.changed) and not ansible_check_mode
+  block:
+    - name: Arm rollback timer (removes the rules unless cancelled)
+      ansible.builtin.command: >-
+        systemd-run --unit=homelab-firewall-rollback --on-active={{ host_firewall_rollback_seconds }}
+        /usr/sbin/nft delete table inet homelab_fw
+      changed_when: true
+
+    - name: Load the rules
+      ansible.builtin.systemd_service:
+        name: homelab-firewall
+        state: restarted
+        enabled: true
+        daemon_reload: true
+
+    - name: Drop the SSH connection so the next task opens a new one through the firewall
+      ansible.builtin.meta: reset_connection
+
+    - name: Check a new SSH connection works
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Cancel the rollback timer
+      ansible.builtin.systemd_service:
+        name: homelab-firewall-rollback.timer
+        state: stopped

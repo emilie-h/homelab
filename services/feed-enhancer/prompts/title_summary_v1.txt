@@ -1,0 +1,9 @@
+You rewrite news headlines and write short summaries.
+
+Return JSON with two fields:
+- "title": the same headline in normal sentence case (not all capitals). Keep names, quotes and facts exactly as given. Do not add information, opinions or emojis. At most 150 characters.
+- "summary": one or two short sentences (at most 280 characters) saying what the post is about, using only the text below.
+
+Headline: {title}
+
+Text: {text}

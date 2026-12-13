@@ -1,0 +1,163 @@
+# OpenCloud behind the Cloudflare tunnel, signing in with Pocket ID (OIDC) and auto-provisioned accounts.
+# Based on opencloud-eu/opencloud-compose (docker-compose.yml + idm/external-idp.yml + external-proxy/opencloud.yml).
+# See README.md in this folder for the Pocket ID clients and groups to create first.
+services:
+  opencloud:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.2.0}
+    container_name: opencloud
+    user: ${OC_CONTAINER_UID_GID:-1000:1000}
+    entrypoint:
+      - /bin/sh
+    # "opencloud init" writes opencloud.yaml with random secrets on first start (fails afterwards: ignored)
+    command: ["-c", "opencloud init || true; opencloud server"]
+    environment:
+      OC_URL: ${OC_URL:-https://cloud.${DOMAIN}}
+      OC_LOG_LEVEL: ${LOG_LEVEL:-info}
+      PROXY_TLS: "false" # TLS ends at Cloudflare
+      PROXY_HTTP_ADDR: 0.0.0.0:9200
+      OC_INSECURE: "false"
+      PROXY_ENABLE_BASIC_AUTH: "false"
+      FRONTEND_ARCHIVER_MAX_SIZE: "10000000000"
+      FRONTEND_CHECK_FOR_UPDATES: "false"
+      PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
+      OC_PASSWORD_POLICY_BANNED_PASSWORDS_LIST: banned-password-list.txt
+      OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "true"
+      OC_ENABLE_GUEST_LINKS: "false"
+      # thumbnails run in their own container
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
+      # --- external LDAP (user data) ---
+      OC_LDAP_URI: ldaps://ldap-server:1636
+      OC_LDAP_INSECURE: "true" # self-signed certificate, internal network only
+      OC_LDAP_BIND_DN: "cn=admin,dc=opencloud,dc=eu"
+      OC_LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:?set it in secrets/opencloud.enc.yaml}
+      OC_LDAP_GROUP_BASE_DN: "ou=groups,dc=opencloud,dc=eu"
+      OC_LDAP_USER_BASE_DN: "ou=users,dc=opencloud,dc=eu"
+      OC_LDAP_USER_FILTER: "(objectclass=inetOrgPerson)"
+      OC_LDAP_USER_SCHEMA_ID: opencloudUUID
+      OC_LDAP_GROUP_SCHEMA_ID: opencloudUUID
+      OC_LDAP_DISABLE_USER_MECHANISM: attribute
+      OC_LDAP_SERVER_WRITE_ENABLED: "true"
+      GRAPH_LDAP_SERVER_UUID: "false"
+      GRAPH_LDAP_REFINT_ENABLED: "true"
+      FRONTEND_READONLY_USER_ATTRIBUTES: "user.onPremisesSamAccountName,user.displayName,user.mail,user.passwordProfile,user.accountEnabled,user.appRoleAssignments"
+      # --- external IdP: Pocket ID ---
+      OC_EXCLUDE_RUN_SERVICES: idm,idp,thumbnails
+      OC_OIDC_ISSUER: ${IDP_ISSUER_URL:-https://id.${DOMAIN}}
+      IDP_DOMAIN: ${IDP_DOMAIN:-id.${DOMAIN}}
+      PROXY_OIDC_REWRITE_WELLKNOWN: "true"
+      OC_OIDC_CLIENT_SCOPES: openid profile email groups
+      # roles come from the "groups" claim: Pocket ID groups named admin / user
+      PROXY_ROLE_ASSIGNMENT_DRIVER: oidc
+      PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: groups
+      # Storage quotas in bytes (0 = unlimited). The default applies to personal spaces created
+      # from now on; change existing users in Admin settings > Users > Quota.
+      OC_SPACES_DEFAULT_QUOTA: ${OC_DEFAULT_QUOTA:-0}
+      OC_SPACES_MAX_QUOTA: ${OC_MAX_QUOTA:-0}
+      # Pocket ID generates client IDs; set OC_WEB_CLIENT_ID to the one shown for the "web" client.
+      WEB_OIDC_CLIENT_ID: ${OC_WEB_CLIENT_ID:-web}
+      WEBFINGER_WEB_OIDC_CLIENT_ID: ${OC_WEB_CLIENT_ID:-web}
+      WEBFINGER_WEB_OIDC_CLIENT_SCOPES: openid profile email groups
+      WEBFINGER_DESKTOP_OIDC_CLIENT_ID: OpenCloudDesktop
+      WEBFINGER_DESKTOP_OIDC_CLIENT_SCOPES: openid profile email groups offline_access
+      WEBFINGER_ANDROID_OIDC_CLIENT_ID: OpenCloudAndroid
+      WEBFINGER_ANDROID_OIDC_CLIENT_SCOPES: openid profile email groups offline_access
+      WEBFINGER_IOS_OIDC_CLIENT_ID: OpenCloudIOS
+      WEBFINGER_IOS_OIDC_CLIENT_SCOPES: openid profile email groups offline_access
+      PROXY_AUTOPROVISION_ACCOUNTS: "true"
+      PROXY_USER_OIDC_CLAIM: sub
+      PROXY_AUTOPROVISION_CLAIM_USERNAME: sub
+      PROXY_USER_CS3_CLAIM: username
+      OC_ADMIN_USER_ID: ""
+      SETTINGS_SETUP_DEFAULT_ASSIGNMENTS: "false"
+      GRAPH_ASSIGN_DEFAULT_USER_ROLE: "false"
+      GRAPH_USERNAME_MATCH: none
+      WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: ${IDP_ACCOUNT_URL:-https://id.${DOMAIN}/settings/account}
+    volumes:
+      - ./config/opencloud/csp.yaml:/etc/opencloud/csp.yaml:ro
+      - ./config/opencloud/apps.yaml:/etc/opencloud/apps.yaml:ro
+      - ./config/opencloud/proxy.yaml:/etc/opencloud/proxy.yaml:ro
+      - ./config/opencloud/banned-password-list.txt:/etc/opencloud/banned-password-list.txt:ro
+      # BACK UP both: the config holds the generated secrets, the data holds the files
+      - ${OC_CONFIG_DIR:-${DATA_DIR}/opencloud/config}:/etc/opencloud
+      - ${OC_DATA_DIR:-${DATA_DIR}/opencloud/data}:/var/lib/opencloud
+    ports:
+      - "127.0.0.1:9200:9200" # local tests / quick tunnel only; the tunnel reaches opencloud:9200 over "proxy"
+    networks:
+      - opencloud-net
+      - thumbnails-net
+      - proxy
+    depends_on:
+      thumbnails:
+        condition: service_healthy
+      ldap-server:
+        condition: service_started
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Image decoding runs isolated from the config, secrets and data of OpenCloud. No port, no proxy.
+  thumbnails:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.2.0}
+    user: ${OC_CONTAINER_UID_GID:-1000:1000}
+    command: ["thumbnails", "server"]
+    environment:
+      THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+      MICRO_REGISTRY: memory
+      OC_LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks:
+      - thumbnails-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "opencloud", "thumbnails", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    logging: *logging
+
+  # OpenCloud needs an LDAP directory for user data. Internal network only, never published.
+  # Note: the bitnamilegacy image is no longer updated upstream; revisit when OpenCloud documents an alternative.
+  ldap-server:
+    image: bitnamilegacy/openldap:2.6
+    container_name: opencloud-ldap
+    entrypoint: ["/bin/sh", "/opt/bitnami/scripts/openldap/docker-entrypoint-override.sh", "/opt/bitnami/scripts/openldap/run.sh"]
+    environment:
+      LDAP_TLS_VERIFY_CLIENT: never
+      LDAP_ENABLE_TLS: "yes"
+      LDAP_TLS_CA_FILE: /opt/bitnami/openldap/share/openldap.crt
+      LDAP_TLS_CERT_FILE: /opt/bitnami/openldap/share/openldap.crt
+      LDAP_TLS_KEY_FILE: /opt/bitnami/openldap/share/openldap.key
+      LDAP_ROOT: "dc=opencloud,dc=eu"
+      LDAP_ADMIN_PASSWORD: ${LDAP_BIND_PASSWORD:?set it in secrets/opencloud.enc.yaml}
+    volumes:
+      - ./config/ldap/ldif/10_base.ldif:/ldifs/10_base.ldif:ro
+      - ./config/ldap/schemas/10_opencloud_schema.ldif:/schemas/10_opencloud_schema.ldif:ro
+      - ./config/ldap/docker-entrypoint-override.sh:/opt/bitnami/scripts/openldap/docker-entrypoint-override.sh:ro
+      # named volumes (the image runs as another UID); they live in Docker's data root on /home. Back them up too.
+      - ldap-certs:/opt/bitnami/openldap/share
+      - ldap-data:/bitnami/openldap
+    networks:
+      - opencloud-net
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  ldap-certs:
+  ldap-data:
+
+networks:
+  opencloud-net:
+  thumbnails-net:
+    internal: true
+  proxy:
+    external: true

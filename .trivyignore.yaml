@@ -1,0 +1,8 @@
+# Accepted Trivy findings: each one scoped to a path, with the reason.
+misconfigurations:
+  - id: DS-0002
+    paths: ["services/caddy/Dockerfile"]
+    statement: >-
+      Caddy binds ports 80/443 on the host network. Non-root binding would need file capabilities,
+      which no-new-privileges blocks. Compensated in compose: cap_drop ALL (only NET_BIND_SERVICE),
+      read-only root filesystem, no-new-privileges, LAN-only by the host firewall.
