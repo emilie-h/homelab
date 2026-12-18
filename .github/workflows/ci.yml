@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
@@ -33,6 +35,8 @@ jobs:
         working-directory: provisioning/terraform/cloudflare
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false
@@ -43,6 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Dummy secrets from the *.example files
         run: grep -hoE '^[A-Z_]+' secrets/*.example | sed 's/$/=dummy/' >> "$GITHUB_ENV"
       - name: docker compose config
@@ -51,6 +57,7 @@ jobs:
           DATA_DIR: /tmp/data
           BACKREST_DIR: /tmp/backrest
           BACKUP_SRC_APPS: /tmp/apps
+          PC_BACKUP_DIR: /tmp/pc-backups
           HOMEPAGE_DIR: /tmp/homepage
           HOMEPAGE_ALLOWED_HOSTS: home.example.com
         run: |
@@ -69,6 +76,8 @@ jobs:
         working-directory: services/feed-enhancer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
@@ -82,6 +91,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0 # scan the whole history
+          persist-credentials: false
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -91,6 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Misconfigurations (Dockerfiles, Terraform)
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0 (immutable release)
         with:

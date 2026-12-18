@@ -31,6 +31,7 @@ LAN only:  immich, paperless-ngx, ollama <-- feed-enhancer (rewrites RSS items, 
 | uptime-kuma | Monitoring and status page | status page public, admin LAN |
 | dockhand | Docker management UI (mounts the Docker socket) | LAN |
 | backrest | Scheduled restic backups (hourly, encrypted, offsite via rclone) | LAN |
+| rest-server | Append-only restic target for backups of PCs | LAN |
 | caddy | Reverse proxy for LAN names `https://<name>.home.<domain>` (wildcard certificate) | LAN |
 | homepage | Family start page at `https://home.<domain>` | LAN |
 | immich | Photos | LAN |

@@ -1,0 +1,31 @@
+# restic REST server: target for backups of other machines (LAN only, port 8000).
+# Append-only: a client can add snapshots but not delete or rewrite them, so malware on the
+# client cannot destroy its history. Prune on the server, running restic as the same user (1000).
+# Backups are encrypted by the client; the HTTP password only controls who may write.
+services:
+  rest-server:
+    image: restic/rest-server:0.14.0
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "${REST_SERVER_PORT:-8000}:8000"
+    environment:
+      REST_SERVER_USER: ${REST_SERVER_USER:?set it in secrets/rest-server.enc.yaml}
+      REST_SERVER_PASSWORD: ${REST_SERVER_PASSWORD:?set it in secrets/rest-server.enc.yaml}
+    # write the bcrypt htpasswd file from the secret, then serve
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        htpasswd -B -b -c /data/.htpasswd "$$REST_SERVER_USER" "$$REST_SERVER_PASSWORD" &&
+        exec rest-server --path /data --listen :8000 --append-only --private-repos
+    volumes:
+      - ${PC_BACKUP_DIR:?}:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}

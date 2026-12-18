@@ -23,6 +23,10 @@ data_dir: "{{ home_dir }}/data"
 # Where compose files are copied on the server.
 deploy_root: "{{ home_dir }}/homelab-stacks"
 
+# Backups of other machines (restic repositories). Outside data_dir on purpose: the server's offsite
+# plan covers data_dir, and these stay on the server only.
+pc_backup_dir: "{{ home_dir }}/pc-backups"
+
 # Stacks. "project" keeps the compose project name of containers that existed before this repo
 # (pocket-id, uptime-kuma, dockhand, backrest, homepage), so they are updated in place instead of duplicated; same for their app/ paths.
 # "env" values are passed to compose as environment variables (never written to disk).
@@ -48,6 +52,13 @@ stacks:
     path: services/dockhand
     project: dockhand
     enabled: true # LAN only (port 3000); mounts the Docker socket, never expose it publicly
+  - name: rest-server
+    path: services/rest-server
+    enabled: true # LAN only (port 8000): append-only backup target for PCs
+    env:
+      PC_BACKUP_DIR: "{{ pc_backup_dir }}"
+    dirs:
+      - "{{ pc_backup_dir }}"
   - name: backrest
     path: services/backrest
     project: backup
