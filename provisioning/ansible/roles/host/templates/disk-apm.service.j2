@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Disable aggressive head parking on {{ host_apm_device }}
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/hdparm -B {{ host_apm_level }} {{ host_apm_device }}
+
+[Install]
+WantedBy=multi-user.target

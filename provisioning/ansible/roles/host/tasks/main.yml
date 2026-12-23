@@ -1,7 +1,7 @@
 ---
 - name: Install packages
   ansible.builtin.apt:
-    name: [nftables, unattended-upgrades, apt-listchanges]
+    name: [nftables, unattended-upgrades, apt-listchanges, hdparm]
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -31,6 +31,32 @@
       SystemMaxUse={{ host_journald_max_use }}
     mode: "0644"
   notify: Restart journald
+
+# --- Disk wear: fewer head parks and less swapping ---
+- name: Prefer RAM over swap
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-homelab.conf
+    content: |
+      vm.swappiness = {{ host_swappiness }}
+    mode: "0644"
+  notify: Apply sysctl settings
+
+- name: Disable aggressive head parking on the data drive
+  when: host_apm_device | length > 0
+  block:
+    - name: Install the APM service
+      ansible.builtin.template:
+        src: disk-apm.service.j2
+        dest: /etc/systemd/system/homelab-disk-apm.service
+        mode: "0644"
+
+    - name: Enable and start the APM service
+      ansible.builtin.systemd_service:
+        name: homelab-disk-apm
+        state: restarted
+        enabled: true
+        daemon_reload: true
+      changed_when: true
 
 # --- SSH: keys only ---
 - name: Install SSH hardening drop-in

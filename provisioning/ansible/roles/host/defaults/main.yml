@@ -12,3 +12,9 @@ host_firewall_allowed_v6:
 host_firewall_rollback_seconds: 120
 host_ssh_allow_users: ["{{ server_user }}"]
 host_journald_max_use: 500M
+
+# Laptop drives park their heads very often by default, which wears them out. Set this to the drive
+# (use /dev/disk/by-id/... so it survives device renames) to turn aggressive parking off (hdparm -B).
+host_apm_device: ""
+host_apm_level: 254
+host_swappiness: 10 # prefer RAM over swap, fewer writes to the disk
