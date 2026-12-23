@@ -31,7 +31,7 @@ services:
     logging: *logging
 
   webserver:
-    image: ghcr.io/paperless-ngx/paperless-ngx:2.20
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6
     restart: unless-stopped
     depends_on:
       db:
