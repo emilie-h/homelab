@@ -20,7 +20,7 @@ services:
   # Read-only Docker API for the container status widgets: lists containers, cannot change anything.
   # In the dashboard config (docker.yaml): host: dockerproxy, port: 2375.
   dockerproxy:
-    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.1
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
     restart: unless-stopped
     environment:
       CONTAINERS: 1
