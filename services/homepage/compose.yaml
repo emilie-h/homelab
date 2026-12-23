@@ -2,7 +2,7 @@
 # site-specific and stay on the server in ${HOMEPAGE_DIR} (not in git).
 services:
   homepage:
-    image: ghcr.io/gethomepage/homepage:v1.13.0
+    image: ghcr.io/gethomepage/homepage:v1.13.2
     restart: unless-stopped
     ports:
       - "8081:3000" # LAN only
@@ -20,7 +20,7 @@ services:
   # Read-only Docker API for the container status widgets: lists containers, cannot change anything.
   # In the dashboard config (docker.yaml): host: dockerproxy, port: 2375.
   dockerproxy:
-    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.1
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
     restart: unless-stopped
     environment:
       CONTAINERS: 1
