@@ -20,8 +20,11 @@
       "description": "One weekly PR for patch and minor image updates; majors stay separate PRs (Immich keeps its own group above)",
       "matchManagers": ["docker-compose", "dockerfile"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
-      "excludePackageNames": ["ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning"],
-      "groupName": "container images (minor and patch)"
+      "groupName": "container images (minor and patch)",
+      "matchPackageNames": [
+        "!ghcr.io/immich-app/immich-server",
+        "!ghcr.io/immich-app/immich-machine-learning"
+      ]
     },
     {
       "description": "Keep GitHub Actions current, grouped",
