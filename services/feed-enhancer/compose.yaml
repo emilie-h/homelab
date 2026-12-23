@@ -17,6 +17,7 @@ services:
       # Webhook URLs from secrets/feed-enhancer.enc.yaml (SOPS); feeds reference them by name
       # with discord_webhook_env, so the credential is never written to the server's disk.
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      DISCORD_WEBHOOK_ITAD: ${DISCORD_WEBHOOK_ITAD:-}
     ports:
       - "${FEED_PORT:-8020}:8020" # LAN only
     volumes:

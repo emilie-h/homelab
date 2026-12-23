@@ -12,3 +12,4 @@ feeds:
     # keep_source_tag: true   # keep a leading "[Source]" tag from the original title
     # backfill: 0             # on first run, how many existing items to process (0 = only new ones)
     # discord_webhook_env: DISCORD_WEBHOOK_URL   # name of the env var holding the webhook (from secrets/feed-enhancer.enc.yaml)
+    # format: deals           # game-deal feeds: parse prices/stores without the model (separate webhook recommended)

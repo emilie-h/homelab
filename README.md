@@ -36,6 +36,7 @@ LAN only:  immich, paperless-ngx, ollama <-- feed-enhancer (rewrites RSS items, 
 | homepage | Family start page at `https://home.<domain>` | LAN |
 | immich | Photos | LAN |
 | paperless-ngx | Document archive with OCR | LAN |
+| scrutiny | Disk health (SMART) with failure prediction | LAN |
 | ollama | CPU-only local model server | internal network only |
 | [feed-enhancer](services/feed-enhancer/README.md) | Rewrites RSS titles and summaries with the local model, keeps the image, posts to Discord | LAN, outbound webhook |
 

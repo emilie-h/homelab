@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import feedparser
 import yaml
 
-from . import discord, llm, store, text
+from . import deals, discord, llm, store, text
 
 CONFIG_FILE = os.environ.get("CONFIG_FILE", "/config/config.yaml")
 EXAMPLE_CONFIG = os.path.join(llm.APP_DIR, "config.example.yaml")
@@ -81,6 +81,14 @@ def process(cfg, profiles):
         feed = feeds.get(item["feed"])
         if not feed:
             continue
+        if feed.get("format") == "deals":
+            parsed = deals.parse_deals(item["orig_title"], item["text"])
+            if parsed:  # deterministic, no model; unparsable items fall through to the normal rewrite
+                with store.connect() as con:
+                    con.execute("UPDATE items SET status='done', title=?, summary=?, profile='deals' WHERE id=?",
+                                (item["orig_title"], deals.format_summary(parsed), item["id"]))
+                done += 1
+                continue
         profile = profiles[feed["profile"]]
         tag, rest = text.split_tag(item["orig_title"])
         result = llm.rewrite(profile, rest, tag, item["text"] or rest)

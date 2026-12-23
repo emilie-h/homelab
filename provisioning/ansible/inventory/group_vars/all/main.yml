@@ -94,6 +94,12 @@ stacks:
     enabled: true # LAN only, no published port; pull a model once: docker exec ollama ollama pull <model>
     dirs:
       - "{{ data_dir }}/ollama"
+  - name: scrutiny
+    path: services/scrutiny
+    enabled: true # LAN only, port 8082; SMART disk health with failure prediction
+    dirs:
+      - "{{ data_dir }}/scrutiny/config"
+      - "{{ data_dir }}/scrutiny/influxdb"
   - name: feed-enhancer
     path: services/feed-enhancer
     enabled: true # LAN only, port 8020; feeds and webhooks in private/feed-enhancer/config.yaml (git-ignored)
