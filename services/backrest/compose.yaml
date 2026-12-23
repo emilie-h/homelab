@@ -2,7 +2,7 @@
 # Repositories, plans and the repo password live in ${BACKREST_DIR}/config/config.json (not in git).
 services:
   backrest:
-    image: ghcr.io/garethgeorge/backrest:v1.14.1
+    image: ghcr.io/garethgeorge/backrest:v1.15.1
     hostname: backrest
     network_mode: host # port 9898 on the host
     restart: unless-stopped
