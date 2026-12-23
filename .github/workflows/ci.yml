@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - run: pip install yamllint ansible-lint
       - run: yamllint .
       - name: ansible-lint
@@ -80,7 +80,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -t . -v
 
@@ -104,9 +104,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Misconfigurations (Dockerfiles, Terraform)
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0 (immutable release)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (immutable release)
         with:
-          version: v0.69.3
+          version: v0.77.0
           scan-type: config
           scan-ref: .
           severity: HIGH,CRITICAL
@@ -115,9 +115,9 @@ jobs:
       - name: Build feed-enhancer image
         run: docker build -t feed-enhancer:ci services/feed-enhancer
       - name: Vulnerabilities in the feed-enhancer image
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0 (immutable release)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (immutable release)
         with:
-          version: v0.69.3
+          version: v0.77.0
           scan-type: image
           image-ref: feed-enhancer:ci
           severity: CRITICAL
