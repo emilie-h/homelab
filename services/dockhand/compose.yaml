@@ -2,7 +2,7 @@
 # so it must never be published through the tunnel.
 services:
   dockhand:
-    image: fnsys/dockhand:v1.0.27
+    image: fnsys/dockhand:v1.0.62
     restart: unless-stopped
     ports:
       - "${DOCKHAND_PORT:-3000}:3000"
