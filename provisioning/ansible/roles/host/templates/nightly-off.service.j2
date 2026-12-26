@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Shut down for the night and wake at {{ host_nightly_wake_time }}
+
+[Service]
+Type=oneshot
+# rtcwake arms the hardware clock alarm, then powers off. Docker stops cleanly with the shutdown.
+ExecStart=/bin/sh -c 'exec /usr/sbin/rtcwake -m off -t "$(date -d "{{ host_nightly_wake_time }}" +%%s)"'

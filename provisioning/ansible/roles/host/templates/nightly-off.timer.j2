@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Nightly shutdown at {{ host_nightly_off_time }}
+
+[Timer]
+OnCalendar=*-*-* {{ host_nightly_off_time }}:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

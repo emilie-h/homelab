@@ -18,3 +18,9 @@ host_journald_max_use: 500M
 host_apm_device: ""
 host_apm_level: 254
 host_swappiness: 10 # prefer RAM over swap, fewer writes to the disk
+
+# Optional nightly shutdown that wakes itself with the hardware clock (rtcwake). Off by default.
+# Test first on the server: sudo rtcwake -m off -s 120   (it must power back on by itself).
+host_nightly_off_enabled: false
+host_nightly_off_time: "01:00"
+host_nightly_wake_time: "08:00"
